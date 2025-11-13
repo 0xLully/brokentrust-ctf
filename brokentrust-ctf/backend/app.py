@@ -1,9 +1,11 @@
 # الكود الكامل لـ backend/app.py
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, send_from_directory
 import jwt
 import datetime
 
-app = Flask(__name__)
+# تهيئة Flask
+# سنقوم بتوجيه Flask للبحث عن الملفات الثابتة (Static Files) في مجلد 'dist'
+app = Flask(__name__, static_folder='dist', static_url_path='')
 
 # NOTE: Intentional vulnerabilities for CTF purposes only.
 USERS = {
@@ -30,6 +32,18 @@ def issue_token(user_id):
     if isinstance(token, bytes):
         token = token.decode()
     return token
+
+@app.route("/", defaults={'path': ''})
+@app.route("/<path:path>")
+def serve(path):
+    # محاولة عرض index.html من مجلد dist إذا كان المسار هو الجذر
+    if path == "" or path == "index.html":
+        return send_from_directory(app.static_folder, 'index.html')
+    # محاولة عرض أي ملف ثابت آخر (مثل JS, CSS) من مجلد dist
+    if path and '.' in path:
+        return send_from_directory(app.static_folder, path)
+    # في حالة مسار غير معروف، نرجع index.html (مطلوب لـ React Router)
+    return send_from_directory(app.static_folder, 'index.html')
 
 @app.route("/register", methods=["POST"])
 def register():
@@ -77,6 +91,7 @@ def detect_probe(req_body, headers):
 
 @app.route("/api/user/<int:uid>", methods=["GET"])
 def get_user(uid):
+    # نترك هذا المسار كـ /api/user لتمييزه عن ملفات الواجهة الأمامية
     auth = request.headers.get("Authorization", "")
     token = None
     if auth.startswith("Bearer "):
